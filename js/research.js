@@ -16,6 +16,14 @@ export function setApiKey(key) {
   } catch { /* privater Modus */ }
 }
 
+/** Verständliche Fehlermeldung inkl. Grund aus der API-Antwort (z. B. Guthaben aufgebraucht). */
+function apiErrorText(err) {
+  const msg = err?.error?.error?.message || '';
+  if (/credit balance/i.test(msg)) return 'Guthaben bei Anthropic aufgebraucht. Unter console.anthropic.com → Billing aufladen.';
+  if (/overloaded/i.test(msg) || err.status === 529) return 'Claude ist gerade überlastet, bitte in ein paar Minuten nochmals versuchen.';
+  return `Anthropic-API meldet Fehler ${err.status ?? ''}${msg ? ': ' + msg : ''}`.trim();
+}
+
 let sdkPromise;
 const loadSdk = () => (sdkPromise ||= import('../vendor/anthropic.mjs').then(m => m.default));
 
@@ -117,7 +125,7 @@ export async function researchProduct({ images, known = {}, onStatus = () => {} 
       if (err instanceof Anthropic.PermissionDeniedError) throw new Error('Kein Zugriff mit diesem API-Schlüssel.');
       if (err instanceof Anthropic.RateLimitError) throw new Error('Zu viele Anfragen, bitte später nochmals versuchen.');
       if (err instanceof Anthropic.APIConnectionError) throw new Error('Keine Verbindung zur Anthropic-API.');
-      if (err instanceof Anthropic.APIError) throw new Error(`Anthropic-API meldet Fehler ${err.status ?? ''}.`.trim());
+      if (err instanceof Anthropic.APIError) throw new Error(apiErrorText(err));
       throw err;
     }
     if (response.stop_reason === 'refusal') throw new Error('Die Anfrage wurde abgelehnt.');
@@ -174,7 +182,7 @@ Rufe dann genau einmal das Werkzeug alter_speichern auf. Wenn nicht sicher beleg
       if (err instanceof Anthropic.AuthenticationError) throw new Error('API-Schlüssel ungültig.');
       if (err instanceof Anthropic.RateLimitError) throw new Error('Zu viele Anfragen, bitte später nochmals versuchen.');
       if (err instanceof Anthropic.APIConnectionError) throw new Error('Keine Verbindung zur Anthropic-API.');
-      if (err instanceof Anthropic.APIError) throw new Error(`Anthropic-API meldet Fehler ${err.status ?? ''}.`.trim());
+      if (err instanceof Anthropic.APIError) throw new Error(apiErrorText(err));
       throw err;
     }
     if (response.stop_reason === 'refusal') throw new Error('Die Anfrage wurde abgelehnt.');
